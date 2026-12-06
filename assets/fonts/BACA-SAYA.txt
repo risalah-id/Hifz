@@ -1,0 +1,13 @@
+FONT AL-QUR'AN: TRADITIONAL ARABIC
+==================================
+Traditional Arabic adalah font milik Microsoft (berlisensi), jadi file-nya TIDAK bisa saya sertakan.
+
+TraditionalArabic.ttf di folder ini adalah PENGGANTI SEMENTARA (salinan Amiri, lisensi SIL OFL)
+supaya proyek bisa langsung di-build. Aplikasi sudah memanggil font bernama "TraditionalArabic".
+
+Cara memakai Traditional Arabic asli:
+1. Ambil file tradbdo.ttf / trado.ttf dari Windows/Office milik Anda (C:\Windows\Fonts\trado.ttf).
+2. Ganti nama menjadi TraditionalArabic.ttf lalu timpa file di folder ini.
+3. Commit & push. Selesai - tidak perlu mengubah kode.
+
+Tanda baca Qur'ani yang tidak ada di Traditional Arabic otomatis dicadangkan oleh Amiri.

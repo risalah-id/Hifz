@@ -1,0 +1,163 @@
+import 'package:flutter/material.dart';
+import '../state.dart';
+import 'theme.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final app = Scope.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pengaturan', style: TextStyle(fontWeight: FontWeight.w800))),
+      body: Constrained(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            AppCard(
+              child: Column(children: [
+                Text('Target murojaah harian: ${app.dailyTarget} ayat', style: const TextStyle(fontWeight: FontWeight.w800, color: C.emeraldDark)),
+                Slider(
+                  min: 5, max: 100, divisions: 19, value: app.dailyTarget.toDouble(),
+                  label: '${app.dailyTarget}',
+                  onChanged: (v) => app.update(() => app.dailyTarget = v.round()),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            AppCard(
+              child: Column(children: [
+                const Text('Tampilan Al-Qur\'an', style: TextStyle(fontWeight: FontWeight.w800, color: C.emeraldDark)),
+                ArabicText('ٱلۡحَمۡدُ لِلَّهِ رَبِّ ٱلۡعَٰلَمِينَ', size: app.arabicSize),
+                Slider(min: 22, max: 48, divisions: 13, value: app.arabicSize, onChanged: (v) => app.update(() => app.arabicSize = v)),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Tampilkan terjemahan'),
+                  value: app.showTranslation,
+                  onChanged: (v) => app.update(() => app.showTranslation = v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Tampilan mushaf (mengalir)'),
+                  value: app.mushafMode,
+                  onChanged: (v) => app.update(() => app.mushafMode = v),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            AppCard(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TargetScreen())),
+              child: const Row(children: [
+                Icon(Icons.flag, color: C.emerald),
+                SizedBox(width: 12),
+                Expanded(child: Text('Target hafalan (pilih surah)', style: TextStyle(fontWeight: FontWeight.w700))),
+                Icon(Icons.chevron_right),
+              ]),
+            ),
+            const SectionTitle('Tentang & sumber data'),
+            const AppCard(
+              child: Text(
+                "HIFZ v1.0\n\n"
+                "• Teks Al-Qur'an (rasm Utsmani): paket npm quran-json (CC BY-SA 4.0), bersumber dari The Noble Qur'an Encyclopedia (quranenc.com).\n"
+                "• Terjemahan Indonesia: Kementerian Agama RI (via quranenc.com).\n"
+                "• Audio: Mishary Rashid Alafasy via cdn.islamic.network (butuh internet).\n"
+                "• Font: Traditional Arabic (jika dipasang) dengan cadangan Amiri (SIL OFL).\n\n"
+                "Aplikasi ini alat bantu murojaah, bukan pengganti mushaf cetak dan guru tahsin/tahfizh.",
+                style: TextStyle(height: 1.5, color: C.muted),
+              ),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(foregroundColor: C.bad, side: const BorderSide(color: C.bad)),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Hapus semua progres'),
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (c) => AlertDialog(
+                    title: const Text('Hapus semua progres?'),
+                    content: const Text('XP, level, streak, dan data Smart Review akan dihapus permanen.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+                      TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hapus')),
+                    ],
+                  ),
+                );
+                if (ok == true) await app.resetAll();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class TargetScreen extends StatelessWidget {
+  const TargetScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final app = Scope.of(context);
+    final q = app.quran;
+    final chosen = app.targetSurahs.toList()..sort();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Target Hafalan', style: TextStyle(fontWeight: FontWeight.w800))),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: C.emerald,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah surah'),
+        onPressed: () async {
+          final s = await showModalBottomSheet<int>(
+            context: context,
+            isScrollControlled: true,
+            builder: (c) => SizedBox(
+              height: MediaQuery.of(c).size.height * 0.7,
+              child: ListView(children: [
+                for (final s in q.surahs)
+                  ListTile(
+                    enabled: !app.targetSurahs.contains(s.number),
+                    leading: CircleAvatar(backgroundColor: C.goldSoft, child: Text('${s.number}', style: const TextStyle(color: C.emeraldDark, fontSize: 12))),
+                    title: Text(s.latin),
+                    subtitle: Text('${s.count} ayat'),
+                    trailing: ArabicText(s.arabic, size: 20, height: 1.4),
+                    onTap: () => Navigator.pop(c, s.number),
+                  ),
+              ]),
+            ),
+          );
+          if (s != null) app.update(() => app.targetSurahs.add(s));
+        },
+      ),
+      body: Constrained(
+        child: chosen.isEmpty
+            ? const Center(child: Padding(padding: EdgeInsets.all(32), child: Text('Belum ada target. Tambahkan surah yang ingin kamu hafalkan.', textAlign: TextAlign.center, style: TextStyle(color: C.muted))))
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                children: [
+                  for (final s in chosen)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: AppCard(
+                        child: Column(children: [
+                          Row(children: [
+                            Expanded(child: Text('${s}. ${q.surah(s).latin}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: C.emeraldDark))),
+                            IconButton(icon: const Icon(Icons.close, size: 20), onPressed: () => app.update(() => app.targetSurahs.remove(s))),
+                          ]),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: LinearProgressIndicator(value: app.surahMastery(s), minHeight: 10, backgroundColor: C.emeraldSoft, valueColor: const AlwaysStoppedAnimation(C.emerald)),
+                          ),
+                          const SizedBox(height: 4),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text('${(app.surahMastery(s) * 100).round()}% lancar · ${q.surah(s).count} ayat', style: const TextStyle(color: C.muted, fontSize: 12.5)),
+                          ),
+                        ]),
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    );
+  }
+}
