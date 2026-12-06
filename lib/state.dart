@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/quran.dart';
@@ -21,7 +23,11 @@ class AppState extends ChangeNotifier {
   final SharedPreferences prefs;
   AppState(this.quran, this.prefs);
 
-  static const _key = 'hifz_v1';
+  static const _legacyKey = 'hifz_v1';
+  String? uid; // akun yang sedang masuk
+  int ts = 0; // waktu simpan terakhir (ms), untuk sinkronisasi
+  Timer? _pushTimer;
+  String get _key => uid == null ? _legacyKey : 'hifz_v1_$uid';
 
   int xp = 0;
   int streak = 0;
@@ -43,11 +49,21 @@ class AppState extends ChangeNotifier {
   int get today => dayNumber(DateTime.now());
 
   // ---------- muat & simpan ----------
+  void _clearMemory() {
+    xp = 0; streak = 0; bestStreak = 0; lastActiveDay = -1; sessions = 0;
+    dailyTarget = 10; dailyDoneDay = -1; arabicSize = 30; showTranslation = true;
+    mushafMode = false; lastReadS = 0; lastReadA = 0; ts = 0;
+    targetSurahs.clear(); stats.clear(); history.clear(); perGame.clear();
+  }
+
   void load() {
     final raw = prefs.getString(_key);
+    _clearMemory();
     if (raw == null) return;
     try {
       final m = jsonDecode(raw) as Map<String, dynamic>;
+      final tsRaw = m['ts'];
+      ts = tsRaw is int ? tsRaw : 0; // data lama menyimpan daftar surah di 'ts'
       xp = (m['xp'] ?? 0) as int;
       streak = (m['streak'] ?? 0) as int;
       bestStreak = (m['best'] ?? 0) as int;
@@ -60,7 +76,8 @@ class AppState extends ChangeNotifier {
       mushafMode = (m['mushaf'] ?? false) as bool;
       lastReadS = (m['lrs'] ?? 0) as int;
       lastReadA = (m['lra'] ?? 0) as int;
-      targetSurahs.addAll(((m['ts'] ?? <dynamic>[]) as List<dynamic>).cast<int>());
+      final tl = m['ts_surah'] ?? (tsRaw is List ? tsRaw : <dynamic>[]);
+      targetSurahs.addAll((tl as List<dynamic>).cast<int>());
       ((m['stats'] ?? <String, dynamic>{}) as Map<String, dynamic>).forEach((k, v) {
         stats[k] = AyahStat.fromJson(v as Map<String, dynamic>);
       });
@@ -76,23 +93,87 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> save() async {
+    ts = DateTime.now().millisecondsSinceEpoch;
     final m = {
       'xp': xp, 'streak': streak, 'best': bestStreak, 'last': lastActiveDay,
       'sessions': sessions, 'target': dailyTarget, 'daily': dailyDoneDay,
       'size': arabicSize, 'trans': showTranslation, 'mushaf': mushafMode,
-      'lrs': lastReadS, 'lra': lastReadA, 'ts': targetSurahs.toList(),
+      'lrs': lastReadS, 'lra': lastReadA, 'ts': ts, 'ts_surah': targetSurahs.toList(),
       'stats': stats.map((k, v) => MapEntry(k, v.toJson())),
       'hist': history.map((k, v) => MapEntry('$k', v.toJson())),
       'pg': perGame,
     };
-    await prefs.setString(_key, jsonEncode(m));
+    final json = jsonEncode(m);
+    await prefs.setString(_key, json);
+    _schedulePush(json);
   }
 
   Future<void> resetAll() async {
-    xp = 0; streak = 0; bestStreak = 0; lastActiveDay = -1; sessions = 0;
-    dailyDoneDay = -1; lastReadS = 0; lastReadA = 0;
-    targetSurahs.clear(); stats.clear(); history.clear(); perGame.clear();
+    _clearMemory();
     await save();
+    notifyListeners();
+  }
+
+  // ---------- akun & sinkronisasi (Firestore: users/{uid}) ----------
+  void _schedulePush(String json) {
+    final u = uid;
+    if (u == null) return;
+    _pushTimer?.cancel();
+    final stamp = ts;
+    _pushTimer = Timer(const Duration(seconds: 4), () => _push(u, json, stamp));
+  }
+
+  Future<void> _push(String u, String json, int stamp) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(u)
+          .set({'data': json, 'ts': stamp});
+    } catch (_) {
+      // offline: data tetap aman di perangkat, terkirim pada simpan berikutnya
+    }
+  }
+
+  /// Kirim segera (dipakai sebelum keluar akun).
+  Future<void> flushRemote() async {
+    final u = uid;
+    if (u == null) return;
+    _pushTimer?.cancel();
+    final raw = prefs.getString(_key);
+    if (raw != null) await _push(u, raw, ts);
+  }
+
+  /// Dipanggil setelah login: muat data lokal akun, lalu gabungkan dengan cloud.
+  Future<void> attachUser(String id) async {
+    uid = id;
+    // Pindahkan progres lama (sebelum ada login) ke akun pertama yang masuk.
+    if (prefs.getString(_key) == null && prefs.getString(_legacyKey) != null) {
+      await prefs.setString(_key, prefs.getString(_legacyKey)!);
+      await prefs.remove(_legacyKey);
+    }
+    load();
+    try {
+      final snap = await FirebaseFirestore.instance.collection('users').doc(id).get();
+      final data = snap.data();
+      final remoteJson = data?['data'] as String?;
+      final remoteTs = (data?['ts'] ?? 0) as int;
+      if (remoteJson != null && remoteTs > ts) {
+        await prefs.setString(_key, remoteJson);
+        load();
+      } else if (ts > remoteTs) {
+        final raw = prefs.getString(_key);
+        if (raw != null) await _push(id, raw, ts);
+      }
+    } catch (_) {
+      // tanpa internet: pakai data lokal
+    }
+    notifyListeners();
+  }
+
+  void detachUser() {
+    _pushTimer?.cancel();
+    uid = null;
+    _clearMemory();
     notifyListeners();
   }
 

@@ -1,9 +1,11 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/quran.dart';
+import 'firebase_options.dart';
 import 'state.dart';
-import 'ui/shell.dart';
+import 'ui/auth_gate.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -12,16 +14,24 @@ Future<void> main() async {
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.dark,
   ));
+  var firebaseOk = true;
+  try {
+    await Firebase.initializeApp(options: kFirebaseOptions);
+  } catch (_) {
+    firebaseOk = false; // aplikasi tetap jalan tanpa login
+  }
   final raw = await rootBundle.loadString('assets/data/quran.json');
   final quran = Quran.fromJson(raw);
   final prefs = await SharedPreferences.getInstance();
-  final state = AppState(quran, prefs)..load();
-  runApp(HifzApp(state: state));
+  final state = AppState(quran, prefs);
+  if (!firebaseOk) state.load();
+  runApp(HifzApp(state: state, useLogin: firebaseOk));
 }
 
 class HifzApp extends StatelessWidget {
   final AppState state;
-  const HifzApp({super.key, required this.state});
+  final bool useLogin;
+  const HifzApp({super.key, required this.state, required this.useLogin});
   @override
   Widget build(BuildContext context) {
     return Scope(
@@ -30,7 +40,7 @@ class HifzApp extends StatelessWidget {
         title: 'HIFZ',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
-        home: const Shell(),
+        home: AuthGate(useLogin: useLogin),
       ),
     );
   }

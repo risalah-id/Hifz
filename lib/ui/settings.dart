@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../state.dart';
 import 'theme.dart';
@@ -13,6 +14,39 @@ class SettingsScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (app.uid != null)
+              Builder(builder: (context) {
+                final u = FirebaseAuth.instance.currentUser;
+                return AppCard(
+                  child: Row(children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: C.goldSoft,
+                      backgroundImage: (u?.photoURL != null) ? NetworkImage(u!.photoURL!) : null,
+                      child: (u?.photoURL == null) ? const Icon(Icons.person, color: C.emeraldDark) : null,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text((u?.displayName?.isNotEmpty ?? false) ? u!.displayName! : 'Akun HIFZ',
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: C.emeraldDark)),
+                        Text(u?.email ?? '', style: const TextStyle(color: C.muted, fontSize: 13)),
+                        const Text('Progres tersinkron ke akun', style: TextStyle(color: C.emerald, fontSize: 12)),
+                      ]),
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        final nav = Navigator.of(context);
+                        await app.flushRemote();
+                        await FirebaseAuth.instance.signOut();
+                        nav.popUntil((r) => r.isFirst);
+                      },
+                      child: const Text('Keluar'),
+                    ),
+                  ]),
+                );
+              }),
+            if (app.uid != null) const SizedBox(height: 12),
             AppCard(
               child: Column(children: [
                 Text('Target murojaah harian: ${app.dailyTarget} ayat', style: const TextStyle(fontWeight: FontWeight.w800, color: C.emeraldDark)),
