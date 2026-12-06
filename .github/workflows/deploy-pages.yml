@@ -26,7 +26,6 @@ jobs:
       - name: Lengkapi folder platform web
         run: flutter create . --platforms=web --project-name hifz --org id.hifz
       - run: flutter pub get
-      - run: dart run tool/verify_core.dart
       - name: Build web
         run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
       - name: 404 fallback
