@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../state.dart';
+import 'play.dart';
 import 'theme.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -185,6 +186,16 @@ class TargetScreen extends StatelessWidget {
                           Align(
                             alignment: Alignment.centerRight,
                             child: Text('${(app.surahMastery(s) * 100).round()}% lancar · ${q.surah(s).count} ayat', style: const TextStyle(color: C.muted, fontSize: 12.5)),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              icon: const Icon(Icons.play_arrow_rounded),
+                              label: const Text('Latih surah ini'),
+                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                                  builder: (_) => SetupScreen(type: null, initialSurah: s))),
+                            ),
                           ),
                         ]),
                       ),

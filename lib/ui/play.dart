@@ -98,7 +98,8 @@ enum ScopeKind { all, surah, juz }
 
 class SetupScreen extends StatefulWidget {
   final GameType? type;
-  const SetupScreen({super.key, required this.type});
+  final int? initialSurah; // jika diisi, materi langsung "Per Surah"
+  const SetupScreen({super.key, required this.type, this.initialSurah});
   @override
   State<SetupScreen> createState() => _SetupScreenState();
 }
@@ -108,6 +109,16 @@ class _SetupScreenState extends State<SetupScreen> {
   ScopeKind kind = ScopeKind.juz;
   int surah = 1;
   int juz = 30;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = widget.initialSurah;
+    if (s != null) {
+      kind = ScopeKind.surah;
+      surah = s;
+    }
+  }
 
   List<AyahRef> _pool(Quran q) {
     switch (kind) {

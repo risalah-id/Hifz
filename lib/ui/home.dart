@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/questions.dart';
 import '../state.dart';
 import 'game_screen.dart';
+import 'play.dart';
 import 'reader.dart';
 import 'settings.dart';
 import 'theme.dart';
@@ -180,7 +181,10 @@ class HomeScreen extends StatelessWidget {
             AppCard(
               child: Column(children: [
                 for (final s in (app.targetSurahs.toList()..sort()).take(4))
-                  Padding(
+                  InkWell(
+                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                       builder: (_) => SetupScreen(type: null, initialSurah: s))),
+                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(children: [
                       Expanded(flex: 3, child: Text(q.surah(s).latin, style: const TextStyle(fontWeight: FontWeight.w700, color: C.emeraldDark))),
@@ -195,7 +199,7 @@ class HomeScreen extends StatelessWidget {
                       ),
                       SizedBox(width: 44, child: Text('${(app.surahMastery(s) * 100).round()}%', textAlign: TextAlign.end, style: const TextStyle(color: C.muted, fontSize: 12.5))),
                     ]),
-                  ),
+                  )),
               ]),
             ),
         ],
