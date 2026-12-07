@@ -3,6 +3,7 @@ import '../core/questions.dart';
 import '../core/quran.dart';
 import '../state.dart';
 import 'game_screen.dart';
+import 'simak_screen.dart';
 import 'theme.dart';
 
 class PlayScreen extends StatelessWidget {
@@ -46,6 +47,25 @@ class PlayScreen extends StatelessWidget {
                   Text('${app.dueCount} ayat perlu diulang · campuran semua game', style: const TextStyle(color: C.emeraldDark, fontSize: 13)),
                 ]),
               ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          AppCard(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SimakScreen(surah: 1, ayah: 1))),
+            child: Row(children: [
+              Container(
+                width: 56, height: 56,
+                decoration: BoxDecoration(color: C.emerald, borderRadius: BorderRadius.circular(16)),
+                child: const Icon(Icons.mic_rounded, color: C.goldSoft, size: 30),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Simak Bacaan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: C.emeraldDark)),
+                  Text('Baca atau setor hafalan, aplikasi mendengar dan menandai kata yang salah', style: TextStyle(color: C.muted, fontSize: 13)),
+                ]),
+              ),
+              const Icon(Icons.chevron_right, color: C.emeraldDark),
             ]),
           ),
           const SizedBox(height: 12),

@@ -10,7 +10,8 @@ class AyahStat {
   int right;
   int wrong;
   int lastDay;
-  AyahStat({this.box = 0, this.due = 0, this.right = 0, this.wrong = 0, this.lastDay = 0});
+  int setor; // berapa kali setoran hafalan berhasil
+  AyahStat({this.box = 0, this.due = 0, this.right = 0, this.wrong = 0, this.lastDay = 0, this.setor = 0});
 
   bool get mastered => box >= 3;
 
@@ -28,11 +29,12 @@ class AyahStat {
   }
 
   Map<String, dynamic> toJson() =>
-      {'b': box, 'd': due, 'r': right, 'w': wrong, 'l': lastDay};
+      {'b': box, 'd': due, 'r': right, 'w': wrong, 'l': lastDay, 's': setor};
   static AyahStat fromJson(Map<String, dynamic> m) => AyahStat(
       box: m['b'] as int,
       due: m['d'] as int,
       right: m['r'] as int,
       wrong: m['w'] as int,
-      lastDay: (m['l'] ?? 0) as int);
+      lastDay: (m['l'] ?? 0) as int,
+      setor: (m['s'] ?? 0) as int);
 }

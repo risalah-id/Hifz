@@ -71,14 +71,18 @@ class StatsScreen extends StatelessWidget {
           const SectionTitle('Akurasi per game'),
           AppCard(
             child: Column(children: [
-              for (final g in GameType.values)
+              for (final g in [
+                for (final t in GameType.values) (t.title, t.name),
+                ('Simak Bacaan', 'simak'),
+                ('Setoran Hafalan', 'setoran'),
+              ])
                 Builder(builder: (_) {
-                  final pg = app.perGame[g.name] ?? [0, 0];
+                  final pg = app.perGame[g.$2] ?? [0, 0];
                   final v = pg[1] == 0 ? 0.0 : pg[0] / pg[1];
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(children: [
-                      Expanded(flex: 4, child: Text(g.title, style: const TextStyle(fontWeight: FontWeight.w700, color: C.emeraldDark))),
+                      Expanded(flex: 4, child: Text(g.$1, style: const TextStyle(fontWeight: FontWeight.w700, color: C.emeraldDark))),
                       Expanded(
                         flex: 4,
                         child: ClipRRect(

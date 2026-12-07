@@ -45,6 +45,8 @@ class AppState extends ChangeNotifier {
   final Map<String, AyahStat> stats = {};
   final Map<int, DayLog> history = {};
   final Map<String, List<int>> perGame = {}; // game -> [benar, total]
+  /// Riwayat setoran hafalan: {d: hari, s: surah, f: dari, t: sampai, ok: ayat sesuai, n: ayat dinilai}
+  final List<Map<String, int>> setoranLog = [];
 
   int get today => dayNumber(DateTime.now());
 
@@ -53,7 +55,7 @@ class AppState extends ChangeNotifier {
     xp = 0; streak = 0; bestStreak = 0; lastActiveDay = -1; sessions = 0;
     dailyTarget = 10; dailyDoneDay = -1; arabicSize = 30; showTranslation = true;
     mushafMode = false; lastReadS = 0; lastReadA = 0; ts = 0;
-    targetSurahs.clear(); stats.clear(); history.clear(); perGame.clear();
+    targetSurahs.clear(); stats.clear(); history.clear(); perGame.clear(); setoranLog.clear();
   }
 
   void load() {
@@ -84,6 +86,9 @@ class AppState extends ChangeNotifier {
       ((m['hist'] ?? <String, dynamic>{}) as Map<String, dynamic>).forEach((k, v) {
         history[int.parse(k)] = DayLog.fromJson(v as Map<String, dynamic>);
       });
+      for (final e in ((m['sl'] ?? <dynamic>[]) as List<dynamic>)) {
+        setoranLog.add((e as Map<String, dynamic>).map((k, v) => MapEntry(k, v as int)));
+      }
       ((m['pg'] ?? <String, dynamic>{}) as Map<String, dynamic>).forEach((k, v) {
         perGame[k] = (v as List<dynamic>).cast<int>();
       });
@@ -102,6 +107,7 @@ class AppState extends ChangeNotifier {
       'stats': stats.map((k, v) => MapEntry(k, v.toJson())),
       'hist': history.map((k, v) => MapEntry('$k', v.toJson())),
       'pg': perGame,
+      'sl': setoranLog,
     };
     final json = jsonEncode(m);
     await prefs.setString(_key, json);
@@ -222,6 +228,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Hasil Simak Bacaan (pengenalan suara) satu ayat.
+  void recordRecitation(AyahRef target, bool ok) {
+    _touchStreak();
+    final st = stats.putIfAbsent(target.key, () => AyahStat());
+    st.answer(ok, today);
+    final gain = ok ? 12 : 0;
+    final log = history.putIfAbsent(today, () => DayLog());
+    log.answers++;
+    if (ok) log.correct++;
+    log.xp += gain;
+    xp += gain;
+    final pg = perGame.putIfAbsent('simak', () => [0, 0]);
+    pg[1]++;
+    if (ok) pg[0]++;
+    save();
+    notifyListeners();
+  }
+
   void addBonus(int bonus) {
     if (bonus <= 0) return;
     xp += bonus;
@@ -259,6 +283,56 @@ class AppState extends ChangeNotifier {
       if (stats['$s:$a']?.mastered ?? false) m++;
     }
     return m / n;
+  }
+
+  /// Banyaknya ayat dalam surah yang pernah berhasil disetorkan.
+  int surahSetoranCount(int s) {
+    final n = quran.surah(s).count;
+    var c = 0;
+    for (var a = 1; a <= n; a++) {
+      if ((stats['$s:$a']?.setor ?? 0) > 0) c++;
+    }
+    return c;
+  }
+
+  /// Setoran hafalan (teks disembunyikan). Tiap item: (ayat, sesuai, memakai petunjuk).
+  /// Setoran sesuai tanpa petunjuk langsung menjadikan ayat "lancar" (kotak 3).
+  int recordSetoran(int surah, int from, int to, List<(AyahRef, bool, bool)> items) {
+    if (items.isEmpty) return 0;
+    _touchStreak();
+    var gainTotal = 0;
+    var okCount = 0;
+    final log = history.putIfAbsent(today, () => DayLog());
+    final pg = perGame.putIfAbsent('setoran', () => [0, 0]);
+    for (final it in items) {
+      final ref = it.$1, ok = it.$2, hinted = it.$3;
+      final st = stats.putIfAbsent(ref.key, () => AyahStat());
+      st.answer(ok, today);
+      var gain = 0;
+      if (ok) {
+        okCount++;
+        if (!hinted) {
+          if (st.box < 3) st.box = 3;
+          st.due = today + kIntervals[st.box];
+          st.setor++;
+          gain = 15;
+        } else {
+          gain = 8;
+        }
+      }
+      gainTotal += gain;
+      log.answers++;
+      if (ok) log.correct++;
+      pg[1]++;
+      if (ok) pg[0]++;
+    }
+    log.xp += gainTotal;
+    xp += gainTotal;
+    setoranLog.add({'d': today, 's': surah, 'f': from, 't': to, 'ok': okCount, 'n': items.length});
+    if (setoranLog.length > 150) setoranLog.removeRange(0, setoranLog.length - 150);
+    save();
+    notifyListeners();
+    return gainTotal;
   }
 
   double juzMastery(int j) {

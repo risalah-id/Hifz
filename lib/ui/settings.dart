@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../state.dart';
 import 'play.dart';
+import 'simak_screen.dart';
 import 'theme.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -187,22 +188,74 @@ class TargetScreen extends StatelessWidget {
                             alignment: Alignment.centerRight,
                             child: Text('${(app.surahMastery(s) * 100).round()}% lancar · ${q.surah(s).count} ayat', style: const TextStyle(color: C.muted, fontSize: 12.5)),
                           ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton.icon(
-                              icon: const Icon(Icons.play_arrow_rounded),
-                              label: const Text('Latih surah ini'),
-                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                                  builder: (_) => SetupScreen(type: null, initialSurah: s))),
-                            ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text('Disetorkan: ${app.surahSetoranCount(s)} dari ${q.surah(s).count} ayat', style: const TextStyle(color: C.emeraldDark, fontSize: 12.5, fontWeight: FontWeight.w700)),
                           ),
+                          const SizedBox(height: 8),
+                          Row(children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                icon: const Icon(Icons.mic_rounded),
+                                label: const Text('Setoran'),
+                                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                                    builder: (_) => SimakScreen(surah: s, ayah: _nextUnsetor(app, s), setoran: true))),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                icon: const Icon(Icons.play_arrow_rounded),
+                                label: const Text('Latih'),
+                                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                                    builder: (_) => SetupScreen(type: null, initialSurah: s))),
+                              ),
+                            ),
+                          ]),
                         ]),
                       ),
                     ),
+                  if (app.setoranLog.isNotEmpty) ...[
+                    const SectionTitle('Riwayat Setoran'),
+                    AppCard(
+                      child: Column(children: [
+                        for (final e in app.setoranLog.reversed.take(10))
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Row(children: [
+                              SizedBox(
+                                width: 52,
+                                child: Text(_dayLabel(e['d']!), style: const TextStyle(color: C.muted, fontSize: 12.5)),
+                              ),
+                              Expanded(
+                                child: Text('${q.surah(e['s']!).latin} : ${e['f']}${e['t'] != e['f'] ? '-${e['t']}' : ''}',
+                                    style: const TextStyle(fontWeight: FontWeight.w700, color: C.emeraldDark)),
+                              ),
+                              Pill('${e['ok']}/${e['n']} ayat',
+                                  icon: e['ok'] == e['n'] ? Icons.check_circle : Icons.pending,
+                                  bg: e['ok'] == e['n'] ? C.emeraldSoft : C.goldSoft),
+                            ]),
+                          ),
+                      ]),
+                    ),
+                  ],
                 ],
               ),
       ),
     );
+  }
+
+  /// Ayat pertama yang belum pernah disetorkan (untuk titik mulai setoran).
+  static int _nextUnsetor(AppState app, int s) {
+    final n = app.quran.surah(s).count;
+    for (var a = 1; a <= n; a++) {
+      if ((app.stats['$s:$a']?.setor ?? 0) == 0) return a;
+    }
+    return 1;
+  }
+
+  static String _dayLabel(int day) {
+    final d = DateTime.fromMillisecondsSinceEpoch(day * 86400000, isUtc: true);
+    return '${d.day}/${d.month}';
   }
 }
