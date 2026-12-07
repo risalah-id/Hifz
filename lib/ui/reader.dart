@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/quran.dart';
 import '../state.dart';
+import 'simak_screen.dart';
 import 'theme.dart';
 
 class ReaderScreen extends StatefulWidget {
@@ -196,6 +197,13 @@ class ReadingScreen extends StatelessWidget {
                     child: Text('${s.number}:$a', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: C.emeraldDark)),
                   ),
                   const Spacer(),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: 'Simak bacaanku',
+                    icon: const Icon(Icons.mic_none_rounded, color: C.emerald),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => SimakScreen(surah: s.number, ayah: a))),
+                  ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
                     tooltip: 'Tandai terakhir dibaca',
